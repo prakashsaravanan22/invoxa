@@ -31,7 +31,8 @@ class SecurityConfig {
 				.csrf(csrf -> csrf.csrfTokenRepository(csrfTokens).csrfTokenRequestHandler(csrfHandler))
 				.authorizeHttpRequests(authorize -> authorize
 						.requestMatchers("/", "/index.html", "/app.js", "/styles.css", "/favicon.ico",
-								"/api/auth/csrf", "/api/auth/register", "/api/auth/login", "/api/products")
+								"/verify-email", "/api/auth/csrf", "/api/auth/register", "/api/auth/login",
+								"/api/auth/verify-email", "/api/auth/resend-verification", "/api/products")
 						.permitAll()
 						.requestMatchers("/api/admin/**").hasRole("ADMIN")
 						.requestMatchers("/api/auth/me", "/api/auth/logout", "/api/cart/**", "/api/orders/**")

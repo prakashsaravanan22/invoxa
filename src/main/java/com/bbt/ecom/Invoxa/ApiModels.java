@@ -28,6 +28,12 @@ record RegisterRequest(
 record LoginRequest(@NotBlank @Email String email, @NotBlank String password) {
 }
 
+record VerifyEmailRequest(@NotBlank String token) {
+}
+
+record ResendVerificationRequest(@NotBlank @Email @Size(max = 320) String email) {
+}
+
 record ProfileUpdateRequest(
 		@NotBlank @Size(max = 120) String displayName,
 		@Size(min = 8, max = 72) String newPassword) {

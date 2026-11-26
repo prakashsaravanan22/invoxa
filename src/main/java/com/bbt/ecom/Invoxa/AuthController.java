@@ -13,6 +13,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.authentication.logout.SecurityContextLogoutHandler;
 import org.springframework.security.web.context.SecurityContextRepository;
 import org.springframework.security.web.csrf.CsrfToken;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -32,13 +33,16 @@ class AuthController {
 	private final PasswordEncoder passwordEncoder;
 	private final AuthenticationManager authenticationManager;
 	private final SecurityContextRepository contextRepository;
+	private final EmailVerificationService verifications;
 
 	AuthController(UserAccountRepository users, PasswordEncoder passwordEncoder,
-			AuthenticationManager authenticationManager, SecurityContextRepository contextRepository) {
+			AuthenticationManager authenticationManager, SecurityContextRepository contextRepository,
+			EmailVerificationService verifications) {
 		this.users = users;
 		this.passwordEncoder = passwordEncoder;
 		this.authenticationManager = authenticationManager;
 		this.contextRepository = contextRepository;
+		this.verifications = verifications;
 	}
 
 	@GetMapping("/csrf")
@@ -47,6 +51,7 @@ class AuthController {
 	}
 
 	@PostMapping("/register")
+	@Transactional
 	UserView register(@Valid @RequestBody RegisterRequest request) {
 		validateBcryptPassword(request.password());
 		String email = request.email().trim().toLowerCase(Locale.ROOT);
@@ -55,6 +60,7 @@ class AuthController {
 		}
 		UserAccount user = users.save(new UserAccount(email, passwordEncoder.encode(request.password()),
 				request.displayName().trim(), Role.CUSTOMER));
+		verifications.issue(user, false);
 		return UserView.from(user);
 	}
 
@@ -63,6 +69,11 @@ class AuthController {
 			HttpServletResponse servletResponse) {
 		Authentication authentication = authenticationManager.authenticate(
 				UsernamePasswordAuthenticationToken.unauthenticated(request.email().trim(), request.password()));
+		UserAccount account = (UserAccount) authentication.getPrincipal();
+		if (verifications.isPending(account.getId())) {
+			throw new ResponseStatusException(HttpStatus.FORBIDDEN,
+					"Please verify your email address before signing in.");
+		}
 		if (servletRequest.getSession(false) != null) {
 			servletRequest.changeSessionId();
 		}
@@ -93,6 +104,16 @@ class AuthController {
 		if (password.getBytes(StandardCharsets.UTF_8).length > 72) {
 			throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Password must not exceed 72 UTF-8 bytes");
 		}
+	}
+
+	@PostMapping("/verify-email")
+	void verifyEmail(@Valid @RequestBody VerifyEmailRequest request) {
+		verifications.verify(request.token());
+	}
+
+	@PostMapping("/resend-verification")
+	void resendVerification(@Valid @RequestBody ResendVerificationRequest request) {
+		verifications.resend(request.email());
 	}
 
 	@PostMapping("/logout")

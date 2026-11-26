@@ -154,9 +154,12 @@ function renderAuthPanel() {
     const data = Object.fromEntries(new FormData(form));
     try {
       if (register) {
+        const email = data["auth-email"];
         await request("/api/auth/register", { method: "POST", body: JSON.stringify({
-          email: data["auth-email"], password: data["auth-password"], displayName: data["auth-name"],
+          email, password: data["auth-password"], displayName: data["auth-name"],
         }) });
+        showVerificationSent(email);
+        return;
       }
       state.user = await request("/api/auth/login", { method: "POST", body: JSON.stringify({
         email: data["auth-email"], password: data["auth-password"],
@@ -165,7 +168,7 @@ function renderAuthPanel() {
       await loadCart();
       updateHeader();
       await render();
-      notice(register ? "Your account is ready." : "You're signed in.");
+      notice("You're signed in.");
     } catch (cause) {
       error.textContent = cause.message;
       setBusy(form, false);
@@ -175,6 +178,53 @@ function renderAuthPanel() {
   switcher.type = "button";
   switcher.addEventListener("click", () => showAuth(register ? "login" : "register"));
   authPanel.append(form, switcher);
+}
+
+function showVerificationSent(email) {
+  authPanel.replaceChildren();
+  authPanel.append(node("h2", "", "Check your inbox"));
+  authPanel.append(node("p", "", `We sent a verification link to ${email}. Open it to activate your account.`));
+  const help = node("p", "form-help", "Didn't get it? Check your spam folder or send another link.");
+  const resend = button("Resend verification email", "button-outline", () => guarded(async () => {
+    await request("/api/auth/resend-verification", {
+      method: "POST", body: JSON.stringify({ email }),
+    });
+    notice("A new verification link is on its way.");
+  }));
+  const back = button("Back to sign in", "auth-switch", () => showAuth("login"));
+  authPanel.append(help, resend, back);
+  authPanel.classList.remove("hidden");
+}
+
+async function renderVerifyPage() {
+  const token = new URLSearchParams(window.location.search).get("token");
+  app.replaceChildren();
+  const card = node("section", "panel verification-card");
+  card.append(node("div", "eyebrow", "Email verification"));
+  card.append(node("h1", "page-title", "Confirming your email"));
+  const status = node("p", "", "Please wait while we confirm your address.");
+  card.append(status);
+  app.append(card);
+  if (!token) {
+    status.textContent = "This verification link is missing its token.";
+    return;
+  }
+  try {
+    await request("/api/auth/verify-email", { method: "POST", body: JSON.stringify({ token }) });
+    status.textContent = "Your email is verified. You can sign in now.";
+    card.append(button("Go to sign in", "button-dark", () => {
+      window.history.pushState({}, "", "/");
+      showAuth("login");
+      return render();
+    }));
+  } catch (error) {
+    status.textContent = error.message;
+    card.append(button("Create a new account", "button-outline", () => {
+      window.history.pushState({}, "", "/");
+      showAuth("register");
+      return render();
+    }));
+  }
 }
 
 document.querySelector("#auth-button").addEventListener("click", () => {
@@ -191,6 +241,7 @@ document.querySelector("#logout-button").addEventListener("click", () => guarded
 }));
 document.querySelectorAll(".nav-link").forEach(link =>
   link.addEventListener("click", () => setPage(link.dataset.page)));
+authPanel.addEventListener("click", event => event.stopPropagation());
 document.addEventListener("click", event => {
   if (!authPanel.contains(event.target) && event.target.id !== "auth-button") authPanel.classList.add("hidden");
 });
@@ -625,6 +676,10 @@ async function renderAdminOrders() {
 }
 
 async function start() {
+  if (window.location.pathname === "/verify-email") {
+    await renderVerifyPage();
+    return;
+  }
   await refreshUser();
   if (state.user) await loadCart();
   updateHeader();

@@ -13,9 +13,13 @@ import java.nio.charset.StandardCharsets;
 import java.util.UUID;
 
 import org.junit.jupiter.api.Test;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.test.context.SpringBootTest;
 
+import ch.qos.logback.classic.Logger;
+import ch.qos.logback.classic.spi.ILoggingEvent;
+import ch.qos.logback.core.read.ListAppender;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
@@ -26,7 +30,8 @@ import tools.jackson.databind.ObjectMapper;
 		"spring.datasource.password=",
 		"spring.jpa.hibernate.ddl-auto=create-drop",
 		"ADMIN_EMAIL=admin@example.test",
-		"ADMIN_PASSWORD=Test-admin-password-123!"
+		"ADMIN_PASSWORD=Test-admin-password-123!",
+		"RESEND_API_KEY="
 })
 class InvoxaApplicationTests {
 	@Value("${local.server.port}")
@@ -47,9 +52,23 @@ class InvoxaApplicationTests {
 
 		HttpClient customer = newClient();
 		String email = UUID.randomUUID() + "@example.test";
+		Logger verificationLogger = (Logger) LoggerFactory.getLogger(EmailVerificationService.class);
+		ListAppender<ILoggingEvent> verificationLogs = new ListAppender<>();
+		verificationLogs.start();
+		verificationLogger.addAppender(verificationLogs);
 		assertThat(sendJson(customer, "POST", "/api/auth/register",
 				"{\"email\":\"" + email + "\",\"password\":\"customer-password-123\",\"displayName\":\"Test Customer\"}")
 				.statusCode()).isEqualTo(200);
+		String verificationToken = verificationLogs.list.stream()
+				.map(ILoggingEvent::getFormattedMessage)
+				.filter(message -> message.contains(email))
+				.findFirst()
+				.orElseThrow()
+				.split("token=", 2)[1]
+				.trim();
+		assertThat(sendJson(customer, "POST", "/api/auth/verify-email",
+				"{\"token\":\"" + verificationToken + "\"}").statusCode()).isEqualTo(200);
+		verificationLogger.detachAppender(verificationLogs);
 		HttpResponse<String> registered = sendJson(customer, "POST", "/api/auth/login",
 				"{\"email\":\"" + email + "\",\"password\":\"customer-password-123\"}");
 		assertThat(registered.statusCode()).isEqualTo(200);
