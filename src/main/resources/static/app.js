@@ -212,18 +212,22 @@ async function renderVerifyPage() {
   try {
     await request("/api/auth/verify-email", { method: "POST", body: JSON.stringify({ token }) });
     status.textContent = "Your email is verified. You can sign in now.";
-    card.append(button("Go to sign in", "button-dark", () => {
+    const goToSignIn = button("Go to sign in", "button-dark", () => {
       window.history.pushState({}, "", "/");
       showAuth("login");
       return render();
-    }));
+    });
+    goToSignIn.addEventListener("click", event => event.stopPropagation());
+    card.append(goToSignIn);
   } catch (error) {
     status.textContent = error.message;
-    card.append(button("Create a new account", "button-outline", () => {
+    const createAccount = button("Create a new account", "button-outline", () => {
       window.history.pushState({}, "", "/");
       showAuth("register");
       return render();
-    }));
+    });
+    createAccount.addEventListener("click", event => event.stopPropagation());
+    card.append(createAccount);
   }
 }
 
