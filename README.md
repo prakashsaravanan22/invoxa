@@ -53,6 +53,10 @@ written to the application log by `LogNotificationSender`.
 - GST can be set per product in admin **Products → Create/Edit**. A blank product
   GST value uses the store-wide `org.gst-percent` default. `ORG_GST_ENABLED=false`
   excludes GST from carts, orders and invoices entirely; the default is `true`.
+- `org.gst-options` and `catalog.category-options` provide comma-separated
+  picklist suggestions for the admin GST and category fields. Both fields remain
+  free-text inputs, so values outside the configured list are accepted.
+  Override them with `ORG_GST_OPTIONS` / `CATALOG_CATEGORY_OPTIONS`.
 - `src/main/resources/application.properties` holds infrastructure settings
   (datasource, Flyway, session cookies, OTP limits, notification providers).
 - Secrets are supplied only through environment variables and are never exposed

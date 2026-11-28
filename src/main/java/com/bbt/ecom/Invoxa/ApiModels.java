@@ -128,5 +128,5 @@ record InvoiceView(Long id, Long orderId, String invoiceNumber, BigDecimal subto
 
 record PublicConfigView(String appName, String logoUrl, String orgName, String address,
 		String phone, String email, boolean gstEnabled, BigDecimal gstPercent,
-		String invoicePrefix, String currency) {
+		List<String> gstOptions, List<String> categoryOptions, String invoicePrefix, String currency) {
 }

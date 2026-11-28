@@ -49,6 +49,8 @@ class InvoxaApplicationTests {
 		assertThat(response.statusCode()).isEqualTo(200);
 		assertThat(json(response).has("appName")).isTrue();
 		assertThat(json(response).get("gstEnabled").asBoolean()).isTrue();
+		assertThat(json(response).get("gstOptions").size()).isGreaterThan(0);
+		assertThat(json(response).get("categoryOptions").size()).isGreaterThan(0);
 
 		HttpResponse<String> health = guest.send(HttpRequest.newBuilder(uri("/actuator/health")).GET().build(),
 				HttpResponse.BodyHandlers.ofString());

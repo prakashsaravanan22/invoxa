@@ -1,6 +1,8 @@
 package com.bbt.ecom.Invoxa;
 
 import java.math.BigDecimal;
+import java.util.Arrays;
+import java.util.List;
 
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
@@ -41,6 +43,12 @@ class AppProperties {
 	@Value("${org.gst-enabled:true}")
 	private boolean gstEnabled = true;
 
+	@Value("${org.gst-options:}")
+	private String gstOptions;
+
+	@Value("${catalog.category-options:}")
+	private String categoryOptions;
+
 	@Value("${org.invoice-prefix:INV}")
 	private String invoicePrefix;
 
@@ -52,7 +60,18 @@ class AppProperties {
 
 	PublicConfigView publicConfig() {
 		return new PublicConfigView(appName, logoUrl, orgName, orgAddress, orgPhone, orgEmail,
-				gstEnabled, gstPercent, invoicePrefix, currency);
+				gstEnabled, gstPercent, options(gstOptions), options(categoryOptions), invoicePrefix, currency);
+	}
+
+	private static List<String> options(String raw) {
+		if (raw == null || raw.isBlank()) {
+			return List.of();
+		}
+		return Arrays.stream(raw.split(","))
+				.map(String::trim)
+				.filter(value -> !value.isBlank())
+				.distinct()
+				.toList();
 	}
 
 	String appName() { return appName; }

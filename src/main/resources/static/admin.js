@@ -81,6 +81,36 @@ function selectField(labelText, name, choices, selected) {
   return wrapper;
 }
 
+function optionField(labelText, name, options, placeholder = "") {
+  const wrapper = node("div", "field");
+  const label = node("label", "", labelText);
+  label.htmlFor = name;
+  const input = node("input");
+  input.id = name;
+  input.name = name;
+  input.type = "text";
+  input.placeholder = placeholder;
+  input.required = false;
+  wrapper.append(label, input);
+  if (options.length) {
+    const list = node("datalist");
+    list.id = `${name}-options`;
+    for (const option of options) {
+      const item = document.createElement("option");
+      item.value = option;
+      list.append(item);
+    }
+    input.setAttribute("list", list.id);
+    wrapper.append(list);
+  }
+  return wrapper;
+}
+
+function configOptions(key) {
+  const value = adminState.config?.[key];
+  return Array.isArray(value) ? value.map(String).filter(Boolean) : [];
+}
+
 function notice(message) {
   const element = node("div", "notice", message);
   document.body.append(element);
@@ -172,16 +202,12 @@ async function renderProducts(content) {
   form.append(field("Product name", "p-name"));
   form.append(field("Description", "p-description", "textarea"));
   form.append(field("SKU", "p-sku", "text", "", false));
-  form.append(field("Category", "p-category", "text", "", false));
-  const price = field("Price (INR)", "p-price", "number");
-  price.querySelector("input").min = "0.01";
-  price.querySelector("input").step = "0.01";
+  form.append(optionField("Category", "p-category", configOptions("categoryOptions"), "Select or type"));
+  const price = field("Price (INR)", "p-price");
+  price.querySelector("input").inputMode = "decimal";
+  price.querySelector("input").placeholder = "0.00";
   form.append(price);
-  const gst = field("GST % (blank = store default)", "p-gst", "number", "", false);
-  gst.querySelector("input").min = "0";
-  gst.querySelector("input").max = "100";
-  gst.querySelector("input").step = "0.01";
-  form.append(gst);
+  form.append(optionField("GST % (blank = store default)", "p-gst", configOptions("gstOptions"), "Select or type"));
   const stock = field("Stock", "p-stock", "number");
   stock.querySelector("input").min = "0";
   form.append(stock);
@@ -197,11 +223,15 @@ async function renderProducts(content) {
     submit.disabled = true;
     error.textContent = "";
     const value = name => form.querySelector(`#${name}`).value.trim();
+    const priceValue = Number(value("p-price"));
+    const gstValue = value("p-gst").replace("%", "").trim();
+    if (!Number.isFinite(priceValue) || priceValue < 0.01) throw new Error("Enter a valid price.");
+    if (gstValue && !Number.isFinite(Number(gstValue))) throw new Error("Enter a valid GST percentage.");
     const payload = {
       name: value("p-name"), description: value("p-description"),
       sku: value("p-sku") || null, category: value("p-category") || null,
-      price: Number(value("p-price")), stock: Number(value("p-stock")),
-      gstPercent: value("p-gst") ? Number(value("p-gst")) : null,
+      price: priceValue, stock: Number(value("p-stock")),
+      gstPercent: gstValue ? Number(gstValue) : null,
       imageUrl: null,
     };
     try {
@@ -411,6 +441,11 @@ async function renderOrders(content) {
 }
 
 (async function init() {
+  try {
+    adminState.config = await request("/api/config");
+  } catch {
+    adminState.config = null;
+  }
   try {
     adminState.user = await request("/api/auth/me");
   } catch {
