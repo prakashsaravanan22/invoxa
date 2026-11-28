@@ -50,7 +50,7 @@ class ProductService {
 	ProductView create(ProductRequest request) {
 		Product product = new Product(request.name().trim(), request.description().trim(),
 				request.price(), request.stock(), trimToNull(request.sku()), trimToNull(request.category()),
-				trimToNull(request.imageUrl()));
+				trimToNull(request.imageUrl()), request.gstPercent());
 		return ProductView.from(products.save(product));
 	}
 
@@ -65,6 +65,7 @@ class ProductService {
 		product.setSku(trimToNull(request.sku()));
 		product.setCategory(trimToNull(request.category()));
 		product.setImageUrl(trimToNull(request.imageUrl()));
+		product.setGstPercent(request.gstPercent());
 		return ProductView.from(product);
 	}
 

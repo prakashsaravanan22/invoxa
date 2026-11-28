@@ -83,17 +83,29 @@ class InvoicePdfService {
 			document.add(meta);
 			document.add(new Paragraph(" "));
 
-			PdfPTable lines = new PdfPTable(new float[] { 6f, 2f, 2f, 3f });
+			boolean showGst = invoice.getGstAmount().compareTo(BigDecimal.ZERO) > 0;
+			PdfPTable lines = new PdfPTable(showGst
+					? new float[] { 5f, 1.5f, 2f, 2.5f, 2f, 2.5f }
+					: new float[] { 6f, 2f, 2f, 3f });
 			lines.setWidthPercentage(100);
 			addCell(lines, "Item", bold);
 			addCell(lines, "Qty", bold);
 			addCell(lines, "Rate", bold);
 			addCell(lines, "Amount", bold);
+			if (showGst) {
+				addCell(lines, "GST %", bold);
+				addCell(lines, "GST", bold);
+			}
 			for (var line : invoice.getOrder().getLines()) {
+				BigDecimal lineTotal = line.getUnitPrice().multiply(BigDecimal.valueOf(line.getQuantity()));
 				addCell(lines, line.getProductName(), normal);
 				addCell(lines, String.valueOf(line.getQuantity()), normal);
 				addCell(lines, money(line.getUnitPrice()), normal);
-				addCell(lines, money(line.getUnitPrice().multiply(BigDecimal.valueOf(line.getQuantity()))), normal);
+				addCell(lines, money(lineTotal), normal);
+				if (showGst) {
+					addCell(lines, TaxMath.normalize(line.getGstPercent()).stripTrailingZeros().toPlainString(), normal);
+					addCell(lines, money(TaxMath.amount(lineTotal, line.getGstPercent())), normal);
+				}
 			}
 			document.add(lines);
 			document.add(new Paragraph(" "));
@@ -103,11 +115,16 @@ class InvoicePdfService {
 			totals.setHorizontalAlignment(Element.ALIGN_RIGHT);
 			addCell(totals, "Subtotal", bold);
 			addCell(totals, money(invoice.getSubtotal()), normal);
-			addCell(totals, "GST @ " + invoice.getGstPercent().stripTrailingZeros().toPlainString() + "%", bold);
-			addCell(totals, money(invoice.getGstAmount()), normal);
+			if (showGst) {
+				addCell(totals, "GST", bold);
+				addCell(totals, money(invoice.getGstAmount()), normal);
+			}
 			addCell(totals, "Grand total", bold);
 			addCell(totals, money(invoice.getTotal()), bold);
 			document.add(totals);
+			if (!showGst) {
+				document.add(new Paragraph("GST is not applied to this invoice.", normal));
+			}
 
 			document.add(new Paragraph(" "));
 			document.add(new Paragraph("Payment is collected separately. This invoice is not a payment receipt.",

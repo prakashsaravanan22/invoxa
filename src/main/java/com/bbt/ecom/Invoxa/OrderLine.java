@@ -32,14 +32,20 @@ public class OrderLine {
 	@Column(nullable = false)
 	private int quantity;
 
+	/** Effective GST percentage captured when the order was placed. */
+	@Column(name = "gst_percent", nullable = false, precision = 5, scale = 2)
+	private BigDecimal gstPercent;
+
 	protected OrderLine() {
 	}
 
-	public OrderLine(StoreOrder order, String productName, BigDecimal unitPrice, int quantity) {
+	public OrderLine(StoreOrder order, String productName, BigDecimal unitPrice, int quantity,
+			BigDecimal gstPercent) {
 		this.order = order;
 		this.productName = productName;
 		this.unitPrice = unitPrice;
 		this.quantity = quantity;
+		this.gstPercent = gstPercent;
 	}
 
 	public String getProductName() {
@@ -52,5 +58,9 @@ public class OrderLine {
 
 	public int getQuantity() {
 		return quantity;
+	}
+
+	public BigDecimal getGstPercent() {
+		return gstPercent;
 	}
 }

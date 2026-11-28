@@ -43,6 +43,10 @@ public class Product {
 	@Column(name = "image_url", length = 500)
 	private String imageUrl;
 
+	/** Null means use the store-wide default percentage. */
+	@Column(name = "gst_percent", precision = 5, scale = 2)
+	private BigDecimal gstPercent;
+
 	@Column(name = "created_at", nullable = false, updatable = false)
 	private Instant createdAt;
 
@@ -53,7 +57,7 @@ public class Product {
 	}
 
 	public Product(String name, String description, BigDecimal price, int stock,
-			String sku, String category, String imageUrl) {
+			String sku, String category, String imageUrl, BigDecimal gstPercent) {
 		this.name = name;
 		this.description = description;
 		this.price = price;
@@ -61,6 +65,7 @@ public class Product {
 		this.sku = sku;
 		this.category = category;
 		this.imageUrl = imageUrl;
+		this.gstPercent = gstPercent;
 	}
 
 	@PrePersist
@@ -79,6 +84,7 @@ public class Product {
 	public String getSku() { return sku; }
 	public String getCategory() { return category; }
 	public String getImageUrl() { return imageUrl; }
+	public BigDecimal getGstPercent() { return gstPercent; }
 
 	public void setName(String name) { this.name = name; }
 	public void setDescription(String description) { this.description = description; }
@@ -88,4 +94,5 @@ public class Product {
 	public void setSku(String sku) { this.sku = sku; }
 	public void setCategory(String category) { this.category = category; }
 	public void setImageUrl(String imageUrl) { this.imageUrl = imageUrl; }
+	public void setGstPercent(BigDecimal gstPercent) { this.gstPercent = gstPercent; }
 }

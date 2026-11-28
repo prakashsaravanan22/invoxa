@@ -14,24 +14,33 @@ class CartService {
 	private final CartItemRepository cartItems;
 	private final ProductRepository products;
 	private final StoreOrderRepository orders;
+	private final TaxService tax;
 
-	CartService(CartItemRepository cartItems, ProductRepository products, StoreOrderRepository orders) {
+	CartService(CartItemRepository cartItems, ProductRepository products, StoreOrderRepository orders,
+			TaxService tax) {
 		this.cartItems = cartItems;
 		this.products = products;
 		this.orders = orders;
+		this.tax = tax;
 	}
 
 	@Transactional(readOnly = true)
 	CartView getCart(UserAccount user) {
 		List<CartLineView> lines = cartItems.findAllByUser_IdOrderByIdAsc(user.getId()).stream()
 				.filter(item -> item.getProduct().isActive())
-				.map(item -> new CartLineView(item.getProduct().getId(), item.getProduct().getName(),
-						item.getProduct().getSku(), item.getProduct().getImageUrl(),
-						item.getProduct().getPrice(), item.getQuantity(),
-						item.getProduct().getPrice().multiply(BigDecimal.valueOf(item.getQuantity()))))
+				.map(item -> {
+					Product product = item.getProduct();
+					BigDecimal lineTotal = product.getPrice().multiply(BigDecimal.valueOf(item.getQuantity()));
+					BigDecimal taxAmount = tax.taxFor(lineTotal, tax.rateFor(product));
+					return new CartLineView(product.getId(), product.getName(), product.getSku(),
+							product.getImageUrl(), product.getPrice(), item.getQuantity(), lineTotal, taxAmount);
+				})
 				.toList();
-		return new CartView(lines, lines.stream().map(CartLineView::lineTotal)
-				.reduce(BigDecimal.ZERO, BigDecimal::add));
+		BigDecimal subtotal = lines.stream().map(CartLineView::lineTotal)
+				.reduce(BigDecimal.ZERO, BigDecimal::add);
+		BigDecimal taxTotal = lines.stream().map(CartLineView::taxAmount)
+				.reduce(BigDecimal.ZERO, BigDecimal::add);
+		return new CartView(lines, subtotal, taxTotal, subtotal.add(taxTotal));
 	}
 
 	@Transactional
@@ -86,8 +95,10 @@ class CartService {
 						"Not enough stock for " + product.getName());
 			}
 			product.setStock(product.getStock() - item.getQuantity());
-			order.addLine(product.getName(), product.getPrice(), item.getQuantity());
-			total = total.add(product.getPrice().multiply(BigDecimal.valueOf(item.getQuantity())));
+			BigDecimal rate = tax.rateFor(product);
+			BigDecimal lineTotal = product.getPrice().multiply(BigDecimal.valueOf(item.getQuantity()));
+			order.addLine(product.getName(), product.getPrice(), item.getQuantity(), rate);
+			total = total.add(lineTotal).add(tax.taxFor(lineTotal, rate));
 		}
 
 		order.setTotal(total);

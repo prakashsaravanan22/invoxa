@@ -52,7 +52,7 @@ class DemoDataSeeder {
 					+ " item. Built for regular use and easy to order.";
 			BigDecimal price = BigDecimal.valueOf(99 + (i * 17) % 4900).setScale(2);
 			batch.add(new Product(name, description, price, 5 + (i % 95),
-					String.format(Locale.ROOT, "SKU-%04d", i), category, null));
+					String.format(Locale.ROOT, "SKU-%04d", i), category, null, null));
 		}
 		products.saveAll(batch);
 
@@ -60,30 +60,39 @@ class DemoDataSeeder {
 				.orElseGet(() -> users.save(new UserAccount(DEMO_PHONE, null, "Demo Customer",
 						Role.CUSTOMER, "demo@example.com")));
 		List<Product> sample = products.findAllByActiveTrueOrderByIdDesc().stream().limit(4).toList();
+		BigDecimal defaultRate = properties.gstEnabled()
+				? TaxMath.normalize(properties.gstPercent())
+				: BigDecimal.ZERO.setScale(2);
 
-		StoreOrder awaiting = new StoreOrder(customer, BigDecimal.valueOf(1198),
+		BigDecimal awaitingSubtotal = sample.get(0).getPrice().add(sample.get(1).getPrice());
+		BigDecimal awaitingTax = TaxMath.amount(awaitingSubtotal, defaultRate);
+		StoreOrder awaiting = new StoreOrder(customer, awaitingSubtotal.add(awaitingTax),
 				address, null, null);
-		awaiting.addLine(sample.get(0).getName(), sample.get(0).getPrice(), 1);
-		awaiting.addLine(sample.get(1).getName(), sample.get(1).getPrice(), 1);
+		awaiting.addLine(sample.get(0).getName(), sample.get(0).getPrice(), 1, defaultRate);
+		awaiting.addLine(sample.get(1).getName(), sample.get(1).getPrice(), 1, defaultRate);
 		orders.save(awaiting);
 
-		StoreOrder invoiced = new StoreOrder(customer, BigDecimal.valueOf(1249),
+		BigDecimal invoicedSubtotal = BigDecimal.valueOf(1050);
+		BigDecimal invoicedTax = TaxMath.amount(invoicedSubtotal, defaultRate);
+		StoreOrder invoiced = new StoreOrder(customer, invoicedSubtotal.add(invoicedTax),
 				address, null, null);
-		invoiced.addLine(sample.get(2).getName(), sample.get(2).getPrice(), 1);
+		invoiced.addLine(sample.get(2).getName(), sample.get(2).getPrice(), 1, defaultRate);
 		invoiced.setStatus(OrderStatus.INVOICED);
 		invoiced.setInvoiceNumber("DEMO-000001");
 		orders.save(invoiced);
-		invoices.save(new Invoice(invoiced, "DEMO-000001", "system", BigDecimal.valueOf(1050),
-				BigDecimal.valueOf(18), BigDecimal.valueOf(189), BigDecimal.valueOf(1239)));
+		invoices.save(new Invoice(invoiced, "DEMO-000001", "system", invoicedSubtotal,
+				defaultRate, invoicedTax, invoicedSubtotal.add(invoicedTax)));
 
-		StoreOrder paid = new StoreOrder(customer, BigDecimal.valueOf(899),
+		BigDecimal paidSubtotal = BigDecimal.valueOf(899);
+		BigDecimal paidTax = TaxMath.amount(paidSubtotal, defaultRate);
+		StoreOrder paid = new StoreOrder(customer, paidSubtotal.add(paidTax),
 				address, null, null);
-		paid.addLine(sample.get(3).getName(), sample.get(3).getPrice(), 1);
+		paid.addLine(sample.get(3).getName(), sample.get(3).getPrice(), 1, defaultRate);
 		paid.setStatus(OrderStatus.PAID);
 		paid.setInvoiceNumber("DEMO-000002");
 		orders.save(paid);
-		invoices.save(new Invoice(paid, "DEMO-000002", "system", BigDecimal.valueOf(899),
-				BigDecimal.valueOf(18), BigDecimal.valueOf(161.82), BigDecimal.valueOf(1060.82)));
+		invoices.save(new Invoice(paid, "DEMO-000002", "system", paidSubtotal,
+				defaultRate, paidTax, paidSubtotal.add(paidTax)));
 
 		log.info("Demo data ready: {} products, customer {}, 3 sample orders", products.count(), DEMO_PHONE);
 	}

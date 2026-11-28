@@ -1,7 +1,6 @@
 package com.bbt.ecom.Invoxa;
 
 import java.math.BigDecimal;
-import java.math.RoundingMode;
 
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
@@ -17,6 +16,7 @@ class InvoiceService {
 	private final InvoiceRepository invoices;
 	private final OrderService orders;
 	private final AppProperties properties;
+	private final TaxService tax;
 	private final NotificationSender notifications;
 	private final AuditService audit;
 	private final InvoicePdfService pdfService;
@@ -26,11 +26,13 @@ class InvoiceService {
 	private EntityManager entityManager;
 
 	InvoiceService(InvoiceRepository invoices, OrderService orders, AppProperties properties,
-			NotificationSender notifications, AuditService audit, InvoicePdfService pdfService,
+			TaxService tax, NotificationSender notifications, AuditService audit,
+			InvoicePdfService pdfService,
 			@Value("${app.base-url:http://localhost:8080}") String baseUrl) {
 		this.invoices = invoices;
 		this.orders = orders;
 		this.properties = properties;
+		this.tax = tax;
 		this.notifications = notifications;
 		this.audit = audit;
 		this.pdfService = pdfService;
@@ -52,9 +54,12 @@ class InvoiceService {
 		BigDecimal subtotal = order.getLines().stream()
 				.map(line -> line.getUnitPrice().multiply(BigDecimal.valueOf(line.getQuantity())))
 				.reduce(BigDecimal.ZERO, BigDecimal::add);
-		BigDecimal percent = properties.gstPercent() == null ? BigDecimal.ZERO : properties.gstPercent();
-		BigDecimal gstAmount = subtotal.multiply(percent)
-				.divide(BigDecimal.valueOf(100), 2, RoundingMode.HALF_UP);
+		BigDecimal gstAmount = order.getLines().stream()
+				.map(line -> tax.taxFor(
+						line.getUnitPrice().multiply(BigDecimal.valueOf(line.getQuantity())),
+						tax.rateFor(line)))
+				.reduce(BigDecimal.ZERO, BigDecimal::add);
+		BigDecimal effectivePercent = TaxMath.blendedPercent(subtotal, gstAmount);
 		BigDecimal total = subtotal.add(gstAmount);
 
 		long sequence = ((Number) entityManager
@@ -63,7 +68,7 @@ class InvoiceService {
 		String number = properties.invoicePrefix() + String.format("%06d", sequence);
 
 		Invoice invoice = invoices.save(new Invoice(order, number, actor, subtotal,
-				percent, gstAmount, total));
+				effectivePercent, gstAmount, total));
 		order.setInvoiceNumber(number);
 		order.setStatus(OrderStatus.INVOICED);
 		audit.record(actor, "INVOICE_GENERATED", "Order", orderId);

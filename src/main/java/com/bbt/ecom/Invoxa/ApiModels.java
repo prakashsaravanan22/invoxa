@@ -4,6 +4,7 @@ import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.List;
 
+import jakarta.validation.constraints.DecimalMax;
 import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.Digits;
 import jakarta.validation.constraints.Email;
@@ -20,7 +21,8 @@ record ProductRequest(
 		@Min(0) int stock,
 		@Size(max = 80) String sku,
 		@Size(max = 120) String category,
-		@Size(max = 500) String imageUrl) {
+		@Size(max = 500) String imageUrl,
+		@DecimalMin("0") @DecimalMax("100") @Digits(integer = 3, fraction = 2) BigDecimal gstPercent) {
 }
 
 record OtpRequest(@NotBlank @Size(max = 20) String phone) {
@@ -77,11 +79,11 @@ record UserView(Long id, String phone, String email, String displayName, Role ro
 }
 
 record ProductView(Long id, String name, String description, String sku, String category,
-		String imageUrl, BigDecimal price, int stock, boolean active) {
+		String imageUrl, BigDecimal price, int stock, BigDecimal gstPercent, boolean active) {
 	static ProductView from(Product product) {
 		return new ProductView(product.getId(), product.getName(), product.getDescription(),
 				product.getSku(), product.getCategory(), product.getImageUrl(), product.getPrice(),
-				product.getStock(), product.isActive());
+				product.getStock(), product.getGstPercent(), product.isActive());
 	}
 }
 
@@ -89,16 +91,19 @@ record ProductPageView(List<ProductView> items, long totalElements, int totalPag
 }
 
 record CartLineView(Long productId, String name, String sku, String imageUrl,
-		BigDecimal unitPrice, int quantity, BigDecimal lineTotal) {
+		BigDecimal unitPrice, int quantity, BigDecimal lineTotal, BigDecimal taxAmount) {
 }
 
-record CartView(List<CartLineView> items, BigDecimal total) {
+record CartView(List<CartLineView> items, BigDecimal subtotal, BigDecimal taxTotal, BigDecimal total) {
 }
 
-record OrderLineView(String productName, BigDecimal unitPrice, int quantity, BigDecimal lineTotal) {
+record OrderLineView(String productName, BigDecimal unitPrice, int quantity, BigDecimal lineTotal,
+		BigDecimal gstPercent, BigDecimal taxAmount) {
 	static OrderLineView from(OrderLine line) {
+		BigDecimal lineTotal = line.getUnitPrice().multiply(BigDecimal.valueOf(line.getQuantity()));
 		return new OrderLineView(line.getProductName(), line.getUnitPrice(), line.getQuantity(),
-				line.getUnitPrice().multiply(BigDecimal.valueOf(line.getQuantity())));
+				lineTotal, TaxMath.normalize(line.getGstPercent()),
+				TaxMath.amount(lineTotal, line.getGstPercent()));
 	}
 }
 
@@ -122,5 +127,6 @@ record InvoiceView(Long id, Long orderId, String invoiceNumber, BigDecimal subto
 }
 
 record PublicConfigView(String appName, String logoUrl, String orgName, String address,
-		String phone, String email, BigDecimal gstPercent, String invoicePrefix, String currency) {
+		String phone, String email, boolean gstEnabled, BigDecimal gstPercent,
+		String invoicePrefix, String currency) {
 }

@@ -50,6 +50,9 @@ written to the application log by `LogNotificationSender`.
   app name, logo, address, phone, email, GSTIN, GST percentage, invoice prefix,
   currency and optional PDF logo path. Change this file for a new business; no
   org values are hardcoded in the UI or PDF.
+- GST can be set per product in admin **Products → Create/Edit**. A blank product
+  GST value uses the store-wide `org.gst-percent` default. `ORG_GST_ENABLED=false`
+  excludes GST from carts, orders and invoices entirely; the default is `true`.
 - `src/main/resources/application.properties` holds infrastructure settings
   (datasource, Flyway, session cookies, OTP limits, notification providers).
 - Secrets are supplied only through environment variables and are never exposed
@@ -85,8 +88,9 @@ can implement `NotificationSender` without changing callers.
    reviews orders, clicks **Generate invoice** (`POST /api/admin/orders/{id}/invoice`),
    and later marks the order paid after receiving payment manually.
 4. Invoice PDFs are generated from an immutable order snapshot and downloaded by
-   the customer or admin from `GET /api/orders/{id}/invoice`. GST is applied as a
-   single percentage — no CGST/SGST split.
+   the customer or admin from `GET /api/orders/{id}/invoice`. Each order line
+   stores the effective GST rate at checkout, so later product/config changes do
+   not alter old invoices. GST is a single percentage — no CGST/SGST split.
 
 `GET /api/config` is public and feeds the store's branding/contact details.
 `GET /actuator/health` is public for platform health checks.

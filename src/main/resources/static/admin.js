@@ -177,6 +177,11 @@ async function renderProducts(content) {
   price.querySelector("input").min = "0.01";
   price.querySelector("input").step = "0.01";
   form.append(price);
+  const gst = field("GST % (blank = store default)", "p-gst", "number", "", false);
+  gst.querySelector("input").min = "0";
+  gst.querySelector("input").max = "100";
+  gst.querySelector("input").step = "0.01";
+  form.append(gst);
   const stock = field("Stock", "p-stock", "number");
   stock.querySelector("input").min = "0";
   form.append(stock);
@@ -196,6 +201,7 @@ async function renderProducts(content) {
       name: value("p-name"), description: value("p-description"),
       sku: value("p-sku") || null, category: value("p-category") || null,
       price: Number(value("p-price")), stock: Number(value("p-stock")),
+      gstPercent: value("p-gst") ? Number(value("p-gst")) : null,
       imageUrl: null,
     };
     try {
@@ -225,7 +231,7 @@ async function renderProducts(content) {
     const main = node("div", "admin-row-main");
     main.append(node("strong", "", product.name));
     main.append(node("span", "",
-      `${money.format(product.price)} · ${product.stock} in stock${product.active ? "" : " · archived"}`));
+      `${money.format(product.price)} · GST ${product.gstPercent ?? "default"} · ${product.stock} in stock${product.active ? "" : " · archived"}`));
     const actions = node("div", "row-actions");
     if (product.active) {
       actions.append(button("Edit", "button-outline", () => {
@@ -236,6 +242,7 @@ async function renderProducts(content) {
         form.querySelector("#p-sku").value = product.sku || "";
         form.querySelector("#p-category").value = product.category || "";
         form.querySelector("#p-price").value = product.price;
+        form.querySelector("#p-gst").value = product.gstPercent ?? "";
         form.querySelector("#p-stock").value = product.stock;
         imageField.querySelector("input").required = false;
         submit.textContent = "Update product";

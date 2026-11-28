@@ -414,10 +414,10 @@ async function renderCart() {
   const summary = node("aside", "panel summary-card");
   summary.append(node("h3", "", "Order summary"));
   const subtotal = node("div", "summary-line");
-  subtotal.append(node("span", "", "Subtotal"), node("strong", "", currency.format(state.cart.total)));
+  subtotal.append(node("span", "", "Subtotal"), node("strong", "", currency.format(state.cart.subtotal)));
   const gstLine = node("div", "summary-line");
-  gstLine.append(node("span", "", `GST @ ${state.config?.gstPercent ?? 0}%`),
-    node("strong", "", "On invoice"));
+  gstLine.append(node("span", "", state.config?.gstEnabled ? "GST" : "GST (not applied)"),
+    node("strong", "", currency.format(state.cart.taxTotal)));
   const total = node("div", "summary-line summary-total");
   total.append(node("span", "", "Payable"), node("strong", "", currency.format(state.cart.total)));
   summary.append(subtotal, gstLine, total);
@@ -457,7 +457,9 @@ function orderCard(order) {
   const lines = node("ul", "order-lines");
   for (const item of order.items) {
     const line = node("li");
-    line.append(node("span", "", `${item.productName} × ${item.quantity}`));
+    const label = `${item.productName} × ${item.quantity}`
+      + (item.gstPercent > 0 ? ` · GST ${item.gstPercent}%` : "");
+    line.append(node("span", "", label));
     line.append(node("strong", "", currency.format(item.lineTotal)));
     lines.append(line);
   }

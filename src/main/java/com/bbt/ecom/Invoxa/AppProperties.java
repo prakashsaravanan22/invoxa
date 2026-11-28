@@ -38,6 +38,9 @@ class AppProperties {
 	@Value("${org.gst-percent:0}")
 	private BigDecimal gstPercent;
 
+	@Value("${org.gst-enabled:true}")
+	private boolean gstEnabled = true;
+
 	@Value("${org.invoice-prefix:INV}")
 	private String invoicePrefix;
 
@@ -49,7 +52,7 @@ class AppProperties {
 
 	PublicConfigView publicConfig() {
 		return new PublicConfigView(appName, logoUrl, orgName, orgAddress, orgPhone, orgEmail,
-				gstPercent, invoicePrefix, currency);
+				gstEnabled, gstPercent, invoicePrefix, currency);
 	}
 
 	String appName() { return appName; }
@@ -60,6 +63,7 @@ class AppProperties {
 	String orgPhone() { return orgPhone; }
 	String orgEmail() { return orgEmail; }
 	String gstin() { return gstin; }
+	boolean gstEnabled() { return gstEnabled; }
 	BigDecimal gstPercent() { return gstPercent; }
 	String invoicePrefix() { return invoicePrefix; }
 	String currency() { return currency; }

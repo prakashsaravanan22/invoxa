@@ -48,6 +48,7 @@ class InvoxaApplicationTests {
 				HttpResponse.BodyHandlers.ofString());
 		assertThat(response.statusCode()).isEqualTo(200);
 		assertThat(json(response).has("appName")).isTrue();
+		assertThat(json(response).get("gstEnabled").asBoolean()).isTrue();
 
 		HttpResponse<String> health = guest.send(HttpRequest.newBuilder(uri("/actuator/health")).GET().build(),
 				HttpResponse.BodyHandlers.ofString());
@@ -63,8 +64,9 @@ class InvoxaApplicationTests {
 
 		HttpResponse<String> productResponse = sendJson(admin, "POST", "/api/admin/products",
 				"{\"name\":\"Desk lamp\",\"description\":\"Warm reading light\",\"price\":24.50,"
-						+ "\"stock\":3,\"sku\":\"LAMP-1\",\"category\":\"Home\"}");
+						+ "\"stock\":3,\"sku\":\"LAMP-1\",\"category\":\"Home\",\"gstPercent\":5}");
 		assertThat(productResponse.statusCode()).isEqualTo(200);
+		assertThat(json(productResponse).get("gstPercent").decimalValue()).isEqualByComparingTo("5");
 		long productId = json(productResponse).get("id").asLong();
 
 		HttpClient customer = newClient();
@@ -83,7 +85,7 @@ class InvoxaApplicationTests {
 		JsonNode orderJson = json(order);
 		long orderId = orderJson.get("id").asLong();
 		assertThat(orderJson.get("status").asText()).isEqualTo("AWAITING_INVOICE");
-		assertThat(orderJson.get("total").decimalValue()).isEqualByComparingTo("49.00");
+		assertThat(orderJson.get("total").decimalValue()).isEqualByComparingTo("51.45");
 
 		HttpResponse<String> catalog = customer.send(
 				HttpRequest.newBuilder(uri("/api/products")).GET().build(), HttpResponse.BodyHandlers.ofString());
@@ -94,6 +96,9 @@ class InvoxaApplicationTests {
 		assertThat(invoice.statusCode()).isEqualTo(200);
 		String invoiceNumber = json(invoice).get("invoiceNumber").asText();
 		assertThat(invoiceNumber).startsWith("INV");
+		assertThat(json(invoice).get("gstPercent").decimalValue()).isEqualByComparingTo("5");
+		assertThat(json(invoice).get("gstAmount").decimalValue()).isEqualByComparingTo("2.45");
+		assertThat(json(invoice).get("total").decimalValue()).isEqualByComparingTo("51.45");
 
 		HttpResponse<byte[]> pdf = admin.send(
 				HttpRequest.newBuilder(uri("/api/orders/" + orderId + "/invoice")).GET().build(),

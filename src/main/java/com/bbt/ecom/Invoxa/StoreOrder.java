@@ -75,8 +75,8 @@ public class StoreOrder {
 		}
 	}
 
-	public void addLine(String productName, BigDecimal unitPrice, int quantity) {
-		lines.add(new OrderLine(this, productName, unitPrice, quantity));
+	public void addLine(String productName, BigDecimal unitPrice, int quantity, BigDecimal gstPercent) {
+		lines.add(new OrderLine(this, productName, unitPrice, quantity, gstPercent));
 	}
 
 	public Long getId() { return id; }
