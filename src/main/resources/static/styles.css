@@ -147,3 +147,26 @@ h1, h2, h3, p { margin-top: 0; }
   .row-actions { flex-wrap: wrap; }
   .site-footer { gap: 8px; flex-wrap: wrap; }
 }
+
+/* --- OTP store + admin additions --- */
+.brand-logo { height: 30px; width: auto; margin-right: 8px; }
+.shop-controls { display: flex; gap: 12px; margin: 18px 0 24px; flex-wrap: wrap; }
+.search-input { flex: 1 1 260px; padding: 12px 14px; border: 1px solid #d8d4ca; border-radius: 10px; font: inherit; background: #fff; }
+.product-image { width: 100%; height: 100%; object-fit: cover; display: block; }
+.product-art:has(img) { padding: 0; overflow: hidden; }
+.pager { display: flex; align-items: center; justify-content: center; gap: 12px; margin: 26px 0; }
+.page-info { color: #6b6b63; font-size: 13px; }
+.highlight-order { outline: 2px solid #d4a24c; outline-offset: 3px; }
+.admin-content, .admin-layout { display: grid; gap: 18px; }
+.admin-layout { grid-template-columns: minmax(280px, 380px) 1fr; align-items: start; }
+.admin-list { display: grid; gap: 10px; max-height: 70vh; overflow: auto; }
+.admin-row { display: flex; justify-content: space-between; align-items: center; gap: 14px; padding: 12px 0; border-bottom: 1px solid #e6e2d8; }
+.admin-row-main { display: grid; gap: 4px; }
+.admin-row-main span { color: #6b6b63; font-size: 13px; }
+.admin-row .row-actions { justify-content: flex-end; }
+.admin-body .auth-panel { display: grid; gap: 10px; max-width: 420px; margin: 40px auto; padding: 24px; background: #fff; border: 1px solid #e6e2d8; border-radius: 14px; }
+.status-pill { text-transform: capitalize; }
+.order-card .row-actions { margin-top: 12px; }
+@media (max-width: 800px) {
+  .admin-layout { grid-template-columns: 1fr; }
+}

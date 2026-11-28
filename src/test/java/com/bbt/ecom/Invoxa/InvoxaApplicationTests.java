@@ -10,101 +10,91 @@ import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
-import java.util.UUID;
 
 import org.junit.jupiter.api.Test;
-import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.test.context.SpringBootTest;
 
-import ch.qos.logback.classic.Logger;
-import ch.qos.logback.classic.spi.ILoggingEvent;
-import ch.qos.logback.core.read.ListAppender;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT, properties = {
-		"spring.datasource.url=jdbc:h2:mem:invoxa-test;DB_CLOSE_DELAY=-1",
+		"spring.datasource.url=jdbc:h2:mem:invoxa-test;MODE=PostgreSQL;DB_CLOSE_DELAY=-1;DB_CLOSE_ON_EXIT=FALSE",
 		"spring.datasource.driver-class-name=org.h2.Driver",
 		"spring.datasource.username=sa",
 		"spring.datasource.password=",
 		"spring.jpa.hibernate.ddl-auto=create-drop",
-		"ADMIN_EMAIL=admin@example.test",
-		"ADMIN_PASSWORD=Test-admin-password-123!",
-		"RESEND_API_KEY="
+		"spring.flyway.enabled=false",
+		"spring.sql.init.mode=always",
+		"app.demo-data.enabled=false",
+		"app.demo-otp=123456",
+		"ADMIN_PHONE=+919876543210",
+		"ADMIN_PASSWORD=Test-admin-password-123!"
 })
 class InvoxaApplicationTests {
+	private static final String ADMIN_PHONE = "+919876543210";
+	private static final String ADMIN_PASSWORD = "Test-admin-password-123!";
+	private static final String CUSTOMER_PHONE = "+919999999998";
+
 	@Value("${local.server.port}")
 	private int port;
 
 	private final ObjectMapper objectMapper = new ObjectMapper();
 
 	@Test
-	void customerCanRegisterCheckoutAndCannotContinueAfterAdminDisablesAccount() throws Exception {
+	void customerCanCheckoutAdminCanInvoiceAndDisableAccount() throws Exception {
 		HttpClient admin = newClient();
-		assertThat(sendJson(admin, "POST", "/api/auth/login",
-				"{\"email\":\"admin@example.test\",\"password\":\"Test-admin-password-123!\"}").statusCode())
+		assertThat(sendJson(admin, "POST", "/api/admin/auth/login",
+				"{\"phone\":\"" + ADMIN_PHONE + "\",\"password\":\"" + ADMIN_PASSWORD + "\"}").statusCode())
 				.isEqualTo(200);
+
 		HttpResponse<String> productResponse = sendJson(admin, "POST", "/api/admin/products",
-				"{\"name\":\"Desk lamp\",\"description\":\"Warm reading light\",\"price\":24.50,\"stock\":3}");
+				"{\"name\":\"Desk lamp\",\"description\":\"Warm reading light\",\"price\":24.50,"
+						+ "\"stock\":3,\"sku\":\"LAMP-1\",\"category\":\"Home\"}");
 		assertThat(productResponse.statusCode()).isEqualTo(200);
 		long productId = json(productResponse).get("id").asLong();
 
 		HttpClient customer = newClient();
-		String email = UUID.randomUUID() + "@example.test";
-		Logger verificationLogger = (Logger) LoggerFactory.getLogger(EmailVerificationService.class);
-		ListAppender<ILoggingEvent> verificationLogs = new ListAppender<>();
-		verificationLogs.start();
-		verificationLogger.addAppender(verificationLogs);
-		assertThat(sendJson(customer, "POST", "/api/auth/register",
-				"{\"email\":\"" + email + "\",\"password\":\"customer-password-123\",\"displayName\":\"Test Customer\"}")
-				.statusCode()).isEqualTo(200);
-		String verificationToken = verificationLogs.list.stream()
-				.map(ILoggingEvent::getFormattedMessage)
-				.filter(message -> message.contains(email))
-				.findFirst()
-				.orElseThrow()
-				.split("token=", 2)[1]
-				.trim();
-		assertThat(sendJson(customer, "POST", "/api/auth/verify-email",
-				"{\"token\":\"" + verificationToken + "\"}").statusCode()).isEqualTo(200);
-		verificationLogger.detachAppender(verificationLogs);
-		HttpResponse<String> registered = sendJson(customer, "POST", "/api/auth/login",
-				"{\"email\":\"" + email + "\",\"password\":\"customer-password-123\"}");
-		assertThat(registered.statusCode()).isEqualTo(200);
-		long customerId = json(registered).get("id").asLong();
+		assertThat(sendJson(customer, "POST", "/api/auth/otp/request",
+				"{\"phone\":\"" + CUSTOMER_PHONE + "\"}").statusCode()).isEqualTo(200);
+		HttpResponse<String> verified = sendJson(customer, "POST", "/api/auth/otp/verify",
+				"{\"phone\":\"" + CUSTOMER_PHONE + "\",\"code\":\"123456\"}");
+		assertThat(verified.statusCode()).isEqualTo(200);
+		long customerId = json(verified).get("id").asLong();
 
-		assertThat(sendJson(customer, "PUT", "/api/auth/me",
-				"{\"displayName\":\"Updated Customer\",\"newPassword\":null}").statusCode()).isEqualTo(200);
 		assertThat(sendJson(customer, "PUT", "/api/cart/items/" + productId, "{\"quantity\":2}").statusCode())
 				.isEqualTo(200);
 		HttpResponse<String> order = sendJson(customer, "POST", "/api/orders",
-				"{\"shippingAddress\":\"12 Example Street, Portland, OR\"}");
+				"{\"shippingAddress\":\"12 Example Street, Bengaluru 560001\"}");
 		assertThat(order.statusCode()).isEqualTo(200);
-		assertThat(json(order).get("status").asText()).isEqualTo("CONFIRMED");
-		assertThat(json(order).get("total").decimalValue()).isEqualByComparingTo("49.00");
-		assertThat(json(order).get("shippingAddress").asText()).isEqualTo("12 Example Street, Portland, OR");
-		HttpResponse<String> cart = customer.send(HttpRequest.newBuilder(uri("/api/cart")).GET().build(),
-				HttpResponse.BodyHandlers.ofString());
-		assertThat(cart.statusCode()).isEqualTo(200);
-		assertThat(json(cart).get("items")).isEmpty();
-		HttpResponse<String> catalog = customer.send(HttpRequest.newBuilder(uri("/api/products")).GET().build(),
-				HttpResponse.BodyHandlers.ofString());
-		assertThat(json(catalog).get(0).get("stock").asInt()).isEqualTo(1);
+		JsonNode orderJson = json(order);
+		long orderId = orderJson.get("id").asLong();
+		assertThat(orderJson.get("status").asText()).isEqualTo("AWAITING_INVOICE");
+		assertThat(orderJson.get("total").decimalValue()).isEqualByComparingTo("49.00");
+
+		HttpResponse<String> catalog = customer.send(
+				HttpRequest.newBuilder(uri("/api/products")).GET().build(), HttpResponse.BodyHandlers.ofString());
+		assertThat(json(catalog).get("items").get(0).get("stock").asInt()).isEqualTo(1);
 		assertThat(sendJson(customer, "GET", "/api/admin/products", "").statusCode()).isEqualTo(403);
 
-		assertThat(sendJson(admin, "PATCH", "/api/admin/orders/" + json(order).get("id").asLong(),
-				"{\"status\":\"PROCESSING\"}").statusCode()).isEqualTo(200);
+		HttpResponse<String> invoice = sendJson(admin, "POST", "/api/admin/orders/" + orderId + "/invoice", "");
+		assertThat(invoice.statusCode()).isEqualTo(200);
+		String invoiceNumber = json(invoice).get("invoiceNumber").asText();
+		assertThat(invoiceNumber).startsWith("INV");
+
+		HttpResponse<byte[]> pdf = admin.send(
+				HttpRequest.newBuilder(uri("/api/orders/" + orderId + "/invoice")).GET().build(),
+				HttpResponse.BodyHandlers.ofByteArray());
+		assertThat(pdf.statusCode()).isEqualTo(200);
+		assertThat(pdf.headers().firstValue("content-type").orElse("")).contains("application/pdf");
+		assertThat(new String(pdf.body(), 0, Math.min(4, pdf.body().length), StandardCharsets.US_ASCII))
+				.isEqualTo("%PDF");
+
+		assertThat(sendJson(admin, "PATCH", "/api/admin/orders/" + orderId + "/payment", "").statusCode())
+				.isEqualTo(200);
 		assertThat(json(customer.send(HttpRequest.newBuilder(uri("/api/orders")).GET().build(),
-				HttpResponse.BodyHandlers.ofString())).get(0).get("status").asText()).isEqualTo("PROCESSING");
-		assertThat(sendJson(admin, "PUT", "/api/admin/users/" + customerId,
-				"{\"displayName\":\"Customer Updated By Admin\",\"role\":\"CUSTOMER\",\"enabled\":true}")
-				.statusCode()).isEqualTo(200);
-		assertThat(json(customer.send(HttpRequest.newBuilder(uri("/api/auth/me")).GET().build(),
-				HttpResponse.BodyHandlers.ofString())).get("displayName").asText()).isEqualTo("Customer Updated By Admin");
-		assertThat(sendJson(admin, "DELETE", "/api/admin/products/" + productId, "").statusCode()).isEqualTo(200);
-		assertThat(json(customer.send(HttpRequest.newBuilder(uri("/api/products")).GET().build(),
-				HttpResponse.BodyHandlers.ofString())).isEmpty()).isTrue();
+				HttpResponse.BodyHandlers.ofString())).get(0).get("status").asText()).isEqualTo("PAID");
+
 		HttpRequest noCsrf = HttpRequest.newBuilder(uri("/api/orders"))
 				.header("Content-Type", "application/json")
 				.POST(HttpRequest.BodyPublishers.ofString("{\"shippingAddress\":\"12 Example Street\"}"))

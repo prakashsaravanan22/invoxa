@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Store administration</title>
+  <link rel="stylesheet" href="/styles.css">
+  <script src="/admin.js" defer></script>
+</head>
+<body class="admin-body">
+  <header class="site-header">
+    <a class="brand" href="/admin.html"><img class="brand-logo" src="/logo.svg" alt=""><span>Admin</span></a>
+    <div class="header-actions">
+      <button class="button button-outline button-small hidden" id="admin-logout">Sign out</button>
+    </div>
+  </header>
+  <section class="auth-panel hidden" id="admin-login"></section>
+  <main id="admin-app" class="page-shell">
+    <div class="loading-state">Opening administration…</div>
+  </main>
+</body>
+</html>

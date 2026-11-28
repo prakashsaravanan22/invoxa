@@ -10,21 +10,15 @@ import org.springframework.web.server.ResponseStatusException;
 @Service
 class OrderService {
 	private final StoreOrderRepository orders;
-	private final CartService cart;
 
-	OrderService(StoreOrderRepository orders, CartService cart) {
+	OrderService(StoreOrderRepository orders) {
 		this.orders = orders;
-		this.cart = cart;
-	}
-
-	@Transactional
-	OrderView checkout(UserAccount user, String shippingAddress) {
-		return cart.checkout(user, shippingAddress);
 	}
 
 	@Transactional(readOnly = true)
 	List<OrderView> listMine(UserAccount user) {
-		return orders.findAllByUser_IdOrderByCreatedAtDesc(user.getId()).stream().map(OrderView::from).toList();
+		return orders.findAllByUser_IdOrderByCreatedAtDesc(user.getId()).stream()
+				.map(OrderView::from).toList();
 	}
 
 	@Transactional(readOnly = true)
@@ -38,5 +32,11 @@ class OrderService {
 				.orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Order not found"));
 		order.setStatus(status);
 		return OrderView.from(order);
+	}
+
+	@Transactional(readOnly = true)
+	StoreOrder require(long orderId) {
+		return orders.findById(orderId)
+				.orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Order not found"));
 	}
 }

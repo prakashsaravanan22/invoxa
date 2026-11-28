@@ -25,10 +25,13 @@ public class UserAccount implements UserDetails {
 	@GeneratedValue(strategy = GenerationType.IDENTITY)
 	private Long id;
 
-	@Column(nullable = false, unique = true, length = 320)
+	@Column(nullable = false, unique = true, length = 20)
+	private String phone;
+
+	@Column(unique = true, length = 320)
 	private String email;
 
-	@Column(nullable = false)
+	@Column(length = 255)
 	private String passwordHash;
 
 	@Column(nullable = false, length = 120)
@@ -47,11 +50,12 @@ public class UserAccount implements UserDetails {
 	protected UserAccount() {
 	}
 
-	public UserAccount(String email, String passwordHash, String displayName, Role role) {
-		this.email = email;
+	public UserAccount(String phone, String passwordHash, String displayName, Role role, String email) {
+		this.phone = phone;
 		this.passwordHash = passwordHash;
 		this.displayName = displayName;
 		this.role = role;
+		this.email = email;
 	}
 
 	@PrePersist
@@ -61,45 +65,19 @@ public class UserAccount implements UserDetails {
 		}
 	}
 
-	public Long getId() {
-		return id;
-	}
+	public Long getId() { return id; }
+	public String getPhone() { return phone; }
+	public String getEmail() { return email; }
+	public String getDisplayName() { return displayName; }
+	public Role getRole() { return role; }
+	public Instant getCreatedAt() { return createdAt; }
 
-	public String getEmail() {
-		return email;
-	}
-
-	public void setEmail(String email) {
-		this.email = email;
-	}
-
-	public String getDisplayName() {
-		return displayName;
-	}
-
-	public void setDisplayName(String displayName) {
-		this.displayName = displayName;
-	}
-
-	public Role getRole() {
-		return role;
-	}
-
-	public void setRole(Role role) {
-		this.role = role;
-	}
-
-	public Instant getCreatedAt() {
-		return createdAt;
-	}
-
-	public void setPasswordHash(String passwordHash) {
-		this.passwordHash = passwordHash;
-	}
-
-	public void setEnabled(boolean enabled) {
-		this.enabled = enabled;
-	}
+	public void setPhone(String phone) { this.phone = phone; }
+	public void setEmail(String email) { this.email = email; }
+	public void setDisplayName(String displayName) { this.displayName = displayName; }
+	public void setRole(Role role) { this.role = role; }
+	public void setPasswordHash(String passwordHash) { this.passwordHash = passwordHash; }
+	public void setEnabled(boolean enabled) { this.enabled = enabled; }
 
 	@Override
 	public Collection<? extends GrantedAuthority> getAuthorities() {
@@ -107,17 +85,11 @@ public class UserAccount implements UserDetails {
 	}
 
 	@Override
-	public String getPassword() {
-		return passwordHash;
-	}
+	public String getPassword() { return passwordHash; }
 
 	@Override
-	public String getUsername() {
-		return email;
-	}
+	public String getUsername() { return phone; }
 
 	@Override
-	public boolean isEnabled() {
-		return enabled;
-	}
+	public boolean isEnabled() { return enabled; }
 }

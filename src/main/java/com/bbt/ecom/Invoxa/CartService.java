@@ -26,16 +26,22 @@ class CartService {
 		List<CartLineView> lines = cartItems.findAllByUser_IdOrderByIdAsc(user.getId()).stream()
 				.filter(item -> item.getProduct().isActive())
 				.map(item -> new CartLineView(item.getProduct().getId(), item.getProduct().getName(),
+						item.getProduct().getSku(), item.getProduct().getImageUrl(),
 						item.getProduct().getPrice(), item.getQuantity(),
 						item.getProduct().getPrice().multiply(BigDecimal.valueOf(item.getQuantity()))))
 				.toList();
-		return new CartView(lines, lines.stream().map(CartLineView::lineTotal).reduce(BigDecimal.ZERO, BigDecimal::add));
+		return new CartView(lines, lines.stream().map(CartLineView::lineTotal)
+				.reduce(BigDecimal.ZERO, BigDecimal::add));
 	}
 
 	@Transactional
 	void setQuantity(UserAccount user, long productId, int quantity) {
 		Product product = products.findByIdAndActiveTrue(productId)
 				.orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Product not found"));
+		if (quantity > product.getStock()) {
+			throw new ResponseStatusException(HttpStatus.CONFLICT,
+					"Only " + product.getStock() + " units of " + product.getName() + " are available");
+		}
 		CartItem item = cartItems.findByUser_IdAndProduct_Id(user.getId(), productId)
 				.orElseGet(() -> new CartItem(user, product, quantity));
 		item.setQuantity(quantity);
@@ -49,7 +55,18 @@ class CartService {
 	}
 
 	@Transactional
-	OrderView checkout(UserAccount user, String shippingAddress) {
+	OrderView checkout(UserAccount user, String shippingAddress, String invoiceEmail, String idempotencyKey) {
+		if (idempotencyKey != null && !idempotencyKey.isBlank()) {
+			StoreOrder existing = orders.findByIdempotencyKey(idempotencyKey).orElse(null);
+			if (existing != null) {
+				if (!existing.getUser().getId().equals(user.getId())) {
+					throw new ResponseStatusException(HttpStatus.CONFLICT,
+							"Idempotency key was used by another account");
+				}
+				return OrderView.from(existing);
+			}
+		}
+
 		List<CartItem> items = cartItems.findAllByUser_IdOrderByIdAsc(user.getId()).stream()
 				.sorted(Comparator.comparing(item -> item.getProduct().getId()))
 				.toList();
@@ -57,7 +74,8 @@ class CartService {
 			throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Your cart is empty");
 		}
 
-		StoreOrder order = new StoreOrder(user, BigDecimal.ZERO, shippingAddress.trim());
+		StoreOrder order = new StoreOrder(user, BigDecimal.ZERO, shippingAddress.trim(),
+				blankToNull(invoiceEmail), blankToNull(idempotencyKey));
 		BigDecimal total = BigDecimal.ZERO;
 		for (CartItem item : items) {
 			Product product = products.findActiveByIdForUpdate(item.getProduct().getId())
@@ -76,5 +94,9 @@ class CartService {
 		order = orders.save(order);
 		cartItems.deleteAll(items);
 		return OrderView.from(order);
+	}
+
+	private static String blankToNull(String value) {
+		return value == null || value.isBlank() ? null : value.trim();
 	}
 }

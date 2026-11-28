@@ -4,19 +4,21 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#f5f3ed">
-  <title>Invoxa — Thoughtful goods, delivered</title>
+  <title>Store</title>
   <link rel="stylesheet" href="/styles.css">
   <script src="/app.js" defer></script>
 </head>
 <body>
   <header class="site-header">
-    <a class="brand" href="/" aria-label="Invoxa home"><span class="brand-mark">i</span> invoxa<span class="brand-period">.</span></a>
+    <a class="brand" href="/" aria-label="Store home">
+      <img id="brand-logo" class="brand-logo" src="/logo.svg" alt="">
+      <span id="brand-name">Store</span>
+    </a>
     <nav class="main-nav" aria-label="Main navigation">
       <button class="nav-link active" data-page="shop">Shop</button>
       <button class="nav-link customer-link hidden" data-page="cart">Cart <span class="cart-count" id="cart-count">0</span></button>
       <button class="nav-link customer-link hidden" data-page="orders">Orders</button>
       <button class="nav-link customer-link hidden" data-page="account">Account</button>
-      <button class="nav-link admin-link hidden" data-page="admin">Manage store</button>
     </nav>
     <div class="header-actions">
       <span class="user-label" id="user-label"></span>
@@ -29,9 +31,8 @@
     <div class="loading-state">Setting up your store...</div>
   </main>
   <footer class="site-footer">
-    <a class="brand brand-footer" href="/">invoxa<span class="brand-period">.</span></a>
-    <span>Good things, chosen well.</span>
-    <span>Cash on delivery</span>
+    <span id="footer-org">Loading store details…</span>
+    <span id="footer-contact"></span>
   </footer>
 </body>
 </html>

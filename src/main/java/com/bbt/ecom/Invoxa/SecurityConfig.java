@@ -30,9 +30,10 @@ class SecurityConfig {
 		return http
 				.csrf(csrf -> csrf.csrfTokenRepository(csrfTokens).csrfTokenRequestHandler(csrfHandler))
 				.authorizeHttpRequests(authorize -> authorize
-						.requestMatchers("/", "/index.html", "/app.js", "/styles.css", "/favicon.ico",
-								"/verify-email", "/api/auth/csrf", "/api/auth/register", "/api/auth/login",
-								"/api/auth/verify-email", "/api/auth/resend-verification", "/api/products")
+						.requestMatchers("/", "/index.html", "/app.js", "/styles.css", "/admin.html", "/admin.js",
+								"/logo.svg", "/favicon.ico", "/actuator/health", "/api/config", "/api/auth/csrf",
+								"/api/auth/otp/request", "/api/auth/otp/verify", "/api/auth/otp/resend",
+								"/api/admin/auth/login", "/api/products", "/api/products/**")
 						.permitAll()
 						.requestMatchers("/api/admin/**").hasRole("ADMIN")
 						.requestMatchers("/api/auth/me", "/api/auth/logout", "/api/cart/**", "/api/orders/**")
@@ -47,7 +48,7 @@ class SecurityConfig {
 
 	@Bean
 	UserDetailsService userDetailsService(UserAccountRepository users) {
-		return email -> users.findByEmailIgnoreCase(email)
+		return phone -> users.findByPhone(phone)
 				.orElseThrow(() -> new org.springframework.security.core.userdetails.UsernameNotFoundException(
 						"User not found"));
 	}

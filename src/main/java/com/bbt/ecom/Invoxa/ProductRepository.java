@@ -5,6 +5,8 @@ import java.util.Optional;
 
 import jakarta.persistence.LockModeType;
 
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
@@ -18,4 +20,16 @@ interface ProductRepository extends JpaRepository<Product, Long> {
 	@Lock(LockModeType.PESSIMISTIC_WRITE)
 	@Query("select p from Product p where p.id = :id and p.active = true")
 	Optional<Product> findActiveByIdForUpdate(@Param("id") Long id);
+
+	@Query("select p from Product p where p.active = true "
+			+ "and (:search is null or lower(p.name) like lower(:search) "
+			+ "or lower(p.category) like lower(:search) or lower(p.sku) like lower(:search)) "
+			+ "and (:category is null or p.category = :category)")
+	Page<Product> searchActive(@Param("search") String search, @Param("category") String category,
+			Pageable pageable);
+
+	List<Product> findAllByActiveTrueAndCategory(String category);
+
+	@Query("select distinct p.category from Product p where p.active = true and p.category is not null order by p.category")
+	List<String> findActiveCategories();
 }

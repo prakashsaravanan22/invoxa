@@ -2,6 +2,9 @@ package com.bbt.ecom.Invoxa;
 
 import java.util.List;
 
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -18,8 +21,20 @@ class ProductService {
 	}
 
 	@Transactional(readOnly = true)
-	List<ProductView> listActive() {
-		return products.findAllByActiveTrueOrderByIdDesc().stream().map(ProductView::from).toList();
+	ProductPageView listActive(int page, int size, String search, String category) {
+		String searchTerm = search == null || search.isBlank() ? null : "%" + search.trim() + "%";
+		String categoryTerm = category == null || category.isBlank() ? null : category.trim();
+		Page<Product> result = products.searchActive(searchTerm, categoryTerm,
+				PageRequest.of(Math.max(page, 0), Math.min(Math.max(size, 1), 100),
+						Sort.by(Sort.Direction.DESC, "id")));
+		List<ProductView> items = result.getContent().stream().map(ProductView::from).toList();
+		return new ProductPageView(items, result.getTotalElements(), result.getTotalPages(),
+				result.getNumber());
+	}
+
+	@Transactional(readOnly = true)
+	List<String> listCategories() {
+		return products.findActiveCategories();
 	}
 
 	@Transactional(readOnly = true)
@@ -29,8 +44,10 @@ class ProductService {
 
 	@Transactional
 	ProductView create(ProductRequest request) {
-		return ProductView.from(products.save(new Product(request.name().trim(), request.description().trim(),
-				request.price(), request.stock())));
+		Product product = new Product(request.name().trim(), request.description().trim(),
+				request.price(), request.stock(), trimToNull(request.sku()), trimToNull(request.category()),
+				trimToNull(request.imageUrl()));
+		return ProductView.from(products.save(product));
 	}
 
 	@Transactional
@@ -41,6 +58,9 @@ class ProductService {
 		product.setDescription(request.description().trim());
 		product.setPrice(request.price());
 		product.setStock(request.stock());
+		product.setSku(trimToNull(request.sku()));
+		product.setCategory(trimToNull(request.category()));
+		product.setImageUrl(trimToNull(request.imageUrl()));
 		return ProductView.from(product);
 	}
 
@@ -50,5 +70,9 @@ class ProductService {
 				.orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Product not found"));
 		cartItems.deleteByProduct_Id(id);
 		product.setActive(false);
+	}
+
+	private static String trimToNull(String value) {
+		return value == null || value.isBlank() ? null : value.trim();
 	}
 }

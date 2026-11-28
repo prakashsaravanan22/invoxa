@@ -33,15 +33,24 @@ public class StoreOrder {
 
 	@Enumerated(EnumType.STRING)
 	@Column(nullable = false, length = 24)
-	private OrderStatus status = OrderStatus.CONFIRMED;
+	private OrderStatus status = OrderStatus.AWAITING_INVOICE;
 
 	@Column(nullable = false, precision = 12, scale = 2)
 	private BigDecimal total;
 
-	@Column(nullable = false, length = 500)
+	@Column(name = "shipping_address", nullable = false, length = 500)
 	private String shippingAddress;
 
-	@Column(nullable = false, updatable = false)
+	@Column(name = "idempotency_key", length = 120, unique = true)
+	private String idempotencyKey;
+
+	@Column(name = "invoice_email", length = 320)
+	private String invoiceEmail;
+
+	@Column(name = "invoice_number", length = 64)
+	private String invoiceNumber;
+
+	@Column(name = "created_at", nullable = false, updatable = false)
 	private Instant createdAt;
 
 	@OneToMany(mappedBy = "order", cascade = CascadeType.ALL, orphanRemoval = true)
@@ -50,10 +59,13 @@ public class StoreOrder {
 	protected StoreOrder() {
 	}
 
-	public StoreOrder(UserAccount user, BigDecimal total, String shippingAddress) {
+	public StoreOrder(UserAccount user, BigDecimal total, String shippingAddress,
+			String invoiceEmail, String idempotencyKey) {
 		this.user = user;
 		this.total = total;
 		this.shippingAddress = shippingAddress;
+		this.invoiceEmail = invoiceEmail;
+		this.idempotencyKey = idempotencyKey;
 	}
 
 	@PrePersist
@@ -67,39 +79,18 @@ public class StoreOrder {
 		lines.add(new OrderLine(this, productName, unitPrice, quantity));
 	}
 
-	public Long getId() {
-		return id;
-	}
+	public Long getId() { return id; }
+	public UserAccount getUser() { return user; }
+	public OrderStatus getStatus() { return status; }
+	public BigDecimal getTotal() { return total; }
+	public String getShippingAddress() { return shippingAddress; }
+	public String getIdempotencyKey() { return idempotencyKey; }
+	public String getInvoiceEmail() { return invoiceEmail; }
+	public String getInvoiceNumber() { return invoiceNumber; }
+	public Instant getCreatedAt() { return createdAt; }
+	public List<OrderLine> getLines() { return lines; }
 
-	public UserAccount getUser() {
-		return user;
-	}
-
-	public OrderStatus getStatus() {
-		return status;
-	}
-
-	public void setStatus(OrderStatus status) {
-		this.status = status;
-	}
-
-	public BigDecimal getTotal() {
-		return total;
-	}
-
-	public void setTotal(BigDecimal total) {
-		this.total = total;
-	}
-
-	public String getShippingAddress() {
-		return shippingAddress;
-	}
-
-	public Instant getCreatedAt() {
-		return createdAt;
-	}
-
-	public List<OrderLine> getLines() {
-		return lines;
-	}
+	public void setStatus(OrderStatus status) { this.status = status; }
+	public void setTotal(BigDecimal total) { this.total = total; }
+	public void setInvoiceNumber(String invoiceNumber) { this.invoiceNumber = invoiceNumber; }
 }

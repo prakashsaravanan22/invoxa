@@ -34,7 +34,16 @@ public class Product {
 	@Column(nullable = false)
 	private boolean active = true;
 
-	@Column(nullable = false, updatable = false)
+	@Column(length = 80)
+	private String sku;
+
+	@Column(length = 120)
+	private String category;
+
+	@Column(name = "image_url", length = 500)
+	private String imageUrl;
+
+	@Column(name = "created_at", nullable = false, updatable = false)
 	private Instant createdAt;
 
 	@Version
@@ -43,11 +52,15 @@ public class Product {
 	protected Product() {
 	}
 
-	public Product(String name, String description, BigDecimal price, int stock) {
+	public Product(String name, String description, BigDecimal price, int stock,
+			String sku, String category, String imageUrl) {
 		this.name = name;
 		this.description = description;
 		this.price = price;
 		this.stock = stock;
+		this.sku = sku;
+		this.category = category;
+		this.imageUrl = imageUrl;
 	}
 
 	@PrePersist
@@ -57,47 +70,22 @@ public class Product {
 		}
 	}
 
-	public Long getId() {
-		return id;
-	}
+	public Long getId() { return id; }
+	public String getName() { return name; }
+	public String getDescription() { return description; }
+	public BigDecimal getPrice() { return price; }
+	public int getStock() { return stock; }
+	public boolean isActive() { return active; }
+	public String getSku() { return sku; }
+	public String getCategory() { return category; }
+	public String getImageUrl() { return imageUrl; }
 
-	public String getName() {
-		return name;
-	}
-
-	public void setName(String name) {
-		this.name = name;
-	}
-
-	public String getDescription() {
-		return description;
-	}
-
-	public void setDescription(String description) {
-		this.description = description;
-	}
-
-	public BigDecimal getPrice() {
-		return price;
-	}
-
-	public void setPrice(BigDecimal price) {
-		this.price = price;
-	}
-
-	public int getStock() {
-		return stock;
-	}
-
-	public void setStock(int stock) {
-		this.stock = stock;
-	}
-
-	public boolean isActive() {
-		return active;
-	}
-
-	public void setActive(boolean active) {
-		this.active = active;
-	}
+	public void setName(String name) { this.name = name; }
+	public void setDescription(String description) { this.description = description; }
+	public void setPrice(BigDecimal price) { this.price = price; }
+	public void setStock(int stock) { this.stock = stock; }
+	public void setActive(boolean active) { this.active = active; }
+	public void setSku(String sku) { this.sku = sku; }
+	public void setCategory(String category) { this.category = category; }
+	public void setImageUrl(String imageUrl) { this.imageUrl = imageUrl; }
 }
