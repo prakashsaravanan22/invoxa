@@ -22,8 +22,12 @@ interface ProductRepository extends JpaRepository<Product, Long> {
 	Optional<Product> findActiveByIdForUpdate(@Param("id") Long id);
 
 	@Query("select p from Product p where p.active = true "
-			+ "and (:search is null or lower(p.name) like lower(:search) "
-			+ "or lower(p.category) like lower(:search) or lower(p.sku) like lower(:search)) "
+			+ "and (:category is null or p.category = :category)")
+	Page<Product> searchActive(@Param("category") String category, Pageable pageable);
+
+	@Query("select p from Product p where p.active = true "
+			+ "and (lower(p.name) like :search or lower(p.category) like :search "
+			+ "or lower(p.sku) like :search) "
 			+ "and (:category is null or p.category = :category)")
 	Page<Product> searchActive(@Param("search") String search, @Param("category") String category,
 			Pageable pageable);

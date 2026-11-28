@@ -1,6 +1,7 @@
 package com.bbt.ecom.Invoxa;
 
 import java.util.List;
+import java.util.Locale;
 
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
@@ -22,11 +23,14 @@ class ProductService {
 
 	@Transactional(readOnly = true)
 	ProductPageView listActive(int page, int size, String search, String category) {
-		String searchTerm = search == null || search.isBlank() ? null : "%" + search.trim() + "%";
+		String searchTerm = search == null || search.isBlank() ? null
+				: "%" + search.trim().toLowerCase(Locale.ROOT) + "%";
 		String categoryTerm = category == null || category.isBlank() ? null : category.trim();
-		Page<Product> result = products.searchActive(searchTerm, categoryTerm,
-				PageRequest.of(Math.max(page, 0), Math.min(Math.max(size, 1), 100),
-						Sort.by(Sort.Direction.DESC, "id")));
+		PageRequest pageable = PageRequest.of(Math.max(page, 0), Math.min(Math.max(size, 1), 100),
+				Sort.by(Sort.Direction.DESC, "id"));
+		Page<Product> result = searchTerm == null
+				? products.searchActive(categoryTerm, pageable)
+				: products.searchActive(searchTerm, categoryTerm, pageable);
 		List<ProductView> items = result.getContent().stream().map(ProductView::from).toList();
 		return new ProductPageView(items, result.getTotalElements(), result.getTotalPages(),
 				result.getNumber());
