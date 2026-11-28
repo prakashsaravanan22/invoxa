@@ -42,6 +42,19 @@ class InvoxaApplicationTests {
 	private final ObjectMapper objectMapper = new ObjectMapper();
 
 	@Test
+	void publicConfigIsReachableWithoutLogin() throws Exception {
+		HttpClient guest = newClient();
+		HttpResponse<String> response = guest.send(HttpRequest.newBuilder(uri("/api/config")).GET().build(),
+				HttpResponse.BodyHandlers.ofString());
+		assertThat(response.statusCode()).isEqualTo(200);
+		assertThat(json(response).has("appName")).isTrue();
+
+		HttpResponse<String> health = guest.send(HttpRequest.newBuilder(uri("/actuator/health")).GET().build(),
+				HttpResponse.BodyHandlers.ofString());
+		assertThat(health.statusCode()).isEqualTo(200);
+	}
+
+	@Test
 	void customerCanCheckoutAdminCanInvoiceAndDisableAccount() throws Exception {
 		HttpClient admin = newClient();
 		assertThat(sendJson(admin, "POST", "/api/admin/auth/login",
