@@ -2,7 +2,7 @@ services:
   - type: web
     name: invoxa
     runtime: docker
-    plan: starter
+    plan: free
     healthCheckPath: /actuator/health
     envVars:
       - key: DATABASE_URL
@@ -42,4 +42,4 @@ databases:
   - name: invoxa-db
     databaseName: invoxa
     user: invoxa
-    plan: starter
+    plan: free
